@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# SQLite (regenerated from seed, do not track)
+*.db
+*.sqlite3
+
+# TLS private keys — NEVER commit (certs/.pem are fine, keys are not)
+*.key
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+
+# Note: Wireshark/tshark captures in results/captures/ ARE tracked on purpose —
+# they are graded evidence. Keep them small.

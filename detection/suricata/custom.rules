@@ -1,0 +1,50 @@
+# custom.rules -- ARP-spoofing detection for the Payment Gateway lab (Phase 3, network side)
+# =============================================================================================
+# HOW SURICATA SEES ARP
+# ---------------------
+# Suricata's rule language can match ARP ONLY through the Ethernet header via the `ether.hdr`
+# sticky buffer (confirmed against the Suricata 7.x and 8.x docs -- there are no arp.* rule
+# keywords). The Ethernet header layout inside ether.hdr is:
+#       bytes 0-5   = destination MAC
+#       bytes 6-11  = source MAC
+#       bytes 12-13 = EtherType   (ARP = 0x0806)
+# The ARP opcode and the spoofed sender/target IPs live in the ARP *payload*, which ether.hdr
+# does NOT expose. So precise "IP X now maps to a second MAC" detection is done by the EVE
+# `arp` event log and by detection/arp_watch.py (host side). These Suricata rules provide the
+# complementary NETWORK-side signal: ARP seen / ARP storm / traffic from a known-bad MAC.
+# Network IDS + host script = defense in depth.
+#
+# LOADING / TESTING
+# -----------------
+#   Test that the rules parse:      suricata -T -S custom.rules -l /tmp
+#   Run live on the IDS (VLAN 30):  suricata -i eth0 -S custom.rules -l /var/log/suricata
+# Feed Suricata the mirrored switch traffic -- client_sw.cfg already SPANs the VLAN-10 ports
+# to the IDS port. In suricata.yaml, keep ARP decoding on and enable the EVE `arp` event type
+# so arp_watch's findings are corroborated in eve.json.
+#
+# SID range: 1000000+ is the local/user range. classtype uses stock classification.config names.
+# =============================================================================================
+
+# --- 1) ARP storm: sustained bursts of ARP frames ------------------------------------------
+# Active poisoning re-sends forged replies continuously, so ARP volume spikes well above the
+# sparse baseline. Fires when >=20 ARP frames are seen within 10s (tune for your lab).
+alert ether any any -> any any (msg:"LAB ARP storm - possible ARP spoofing in progress"; \
+    ether.hdr; content:"|08 06|"; offset:12; depth:2; \
+    threshold:type threshold, track by_rule, count 20, seconds 10; \
+    classtype:bad-unknown; sid:1000001; rev:1;)
+
+# --- 2) (TEMPLATE) ARP frames from a KNOWN attacker MAC ------------------------------------
+# High-confidence, precise alert. Once arp_watch.py raises DUP_MAC (or you see it in Wireshark),
+# take the attacker's MAC, paste its 6 bytes below, remove the leading '#', and reload.
+# Example MAC aa:bb:cc:dd:ee:01 -> content:"|aa bb cc dd ee 01|"
+#alert ether any any -> any any (msg:"LAB ARP from known attacker MAC"; \
+#    ether.hdr; content:"|08 06|"; offset:12; depth:2; \
+#    content:"|aa bb cc dd ee 01|"; offset:6; depth:6; \
+#    classtype:trojan-activity; sid:1000002; rev:1;)
+
+# --- 3) (INFORMATIONAL, noisy) log every ARP frame ----------------------------------------
+# The building block the rules above are made of. Disabled by default because it alerts on all
+# normal ARP too; enable briefly to confirm Suricata is seeing the mirrored ARP traffic at all.
+#alert ether any any -> any any (msg:"LAB ARP packet observed"; \
+#    ether.hdr; content:"|08 06|"; offset:12; depth:2; \
+#    sid:1000003; rev:1;)

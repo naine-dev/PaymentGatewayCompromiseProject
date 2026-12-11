@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo Payment Gateway</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="banner">LAB SIMULATION — fake card data only · isolated network</div>
+  <main class="card">
+    <h1>Checkout</h1>
+    <p class="muted">Demo payment gateway · CEN-223 project</p>
+    <form method="post" action="/checkout">
+      <label>Cardholder name
+        <input name="cardholder" value="Test Customer" required>
+      </label>
+      <label>Card number
+        <input name="card_number" value="4111111111111111" inputmode="numeric" autocomplete="off" required>
+      </label>
+      <div class="row">
+        <label>Expiry
+          <input name="expiry" value="12/27" size="7" autocomplete="off">
+        </label>
+        <label>CVV
+          <input name="cvv" value="123" size="4" autocomplete="off">
+        </label>
+      </div>
+      <div class="row">
+        <label>Amount
+          <input name="amount" value="49.99" inputmode="decimal" required>
+        </label>
+        <label>Currency
+          <input name="currency" value="USD" size="4">
+        </label>
+      </div>
+      <button type="submit">Pay now</button>
+    </form>
+    <details class="muted">
+      <summary>Test cards</summary>
+      <ul>
+        <li>Visa — approve: <code>4111 1111 1111 1111</code></li>
+        <li>Mastercard — approve: <code>5555 5555 5555 4444</code></li>
+        <li>Force decline: <code>4000 0000 0000 0002</code></li>
+      </ul>
+    </details>
+  </main>
+</body>
+</html>

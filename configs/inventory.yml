@@ -1,0 +1,94 @@
+# Single-source network inventory for the Payment Gateway lab.
+# Consumed by vlsm_planner.py (validation) and configs/generate_configs.py (Jinja2).
+# Edit here once; regenerate device configs from this file.
+
+site:
+  name: pg-lab
+  domain: lab.local
+
+vlans:
+  - id: 10
+    name: Client
+    subnet: 192.168.10.0/24
+    gateway: 192.168.10.1
+    hosts_required: 200          # staff + customer endpoints -> needs /24
+    purpose: Staff and customer endpoints
+  - id: 20
+    name: Gateway-DMZ
+    subnet: 192.168.20.0/26
+    gateway: 192.168.20.1
+    hosts_required: 50           # payment app, DB, a few services -> needs /26
+    purpose: Demo payment app + DB
+  - id: 30
+    name: Admin-Monitoring
+    subnet: 192.168.30.0/27
+    gateway: 192.168.30.1
+    hosts_required: 20           # IDS, syslog, mgmt stations -> needs /27
+    purpose: IDS, syslog, management
+  - id: 99
+    name: Native-Trunk
+    subnet: 192.168.99.0/29
+    gateway: 192.168.99.1
+    hosts_required: 2            # switch <-> router link -> /30 suffices (/29 declared)
+    purpose: Switch-to-router trunk link only
+
+hosts:
+  client:
+    vlan: 10
+    ip: 192.168.10.10
+  attacker:          # Kali — unauthorized host on the Client VLAN
+    vlan: 10
+    ip: 192.168.10.66
+  gateway:           # demo payment app + SQLite
+    vlan: 20
+    ip: 192.168.20.10
+  ids:               # Suricata + syslog
+    vlan: 30
+    ip: 192.168.30.10
+
+# ISP / internet edge the core router NATs toward.
+isp:
+  interface: eth0
+  address: 203.0.113.2/30     # RFC 5737 TEST-NET-3 (documentation range) - lab only
+  gateway: 203.0.113.1
+
+# Devices that generate_configs.py renders configs for.
+# Topology:  ISP -- [core_router] --trunk-- [client_sw] --trunk-- [gateway_sw]
+#            router-on-a-stick: one trunk carries a sub-interface per routed VLAN.
+devices:
+  core_router:
+    platform: frr
+    hostname: core_router
+    trunk_interface: eth1        # router-on-a-stick trunk toward client_sw
+    router_id: 10.0.0.1
+    ospf_area: 0
+    routed_vlans: [10, 20, 30]   # a sub-interface + default gateway per VLAN
+
+  client_sw:
+    platform: ovs
+    role: distribution/access switch
+    bridge: br-client
+    native_vlan: 99
+    trunk_vlans: [10, 20, 30]
+    uplink:   { port: eth0, to: core_router }
+    downlink: { port: eth3, to: gateway_sw }
+    access_ports:
+      # ip+mac feed Phase-3 Dynamic ARP Inspection. Replace the xx:.. MAC placeholders
+      # with each VM's real MAC (ip link / ip addr) once the topology is up, then regenerate.
+      - { port: eth1, vlan: 10, ip: 192.168.10.10, mac: "xx:xx:xx:xx:xx:11", note: "client host" }
+      - { port: eth2, vlan: 10, ip: 192.168.10.66, mac: "xx:xx:xx:xx:xx:22", note: "attacker (unauthorized)" }
+      - { port: eth4, vlan: 30, ip: 192.168.30.10, mac: "xx:xx:xx:xx:xx:33", note: "IDS / monitoring" }
+    mirror:                      # SPAN VLAN-10 ports to the IDS (Phase 3 Suricata)
+      name: span-vlan10
+      from_ports: [eth1, eth2]
+      to_port: eth4
+
+  gateway_sw:
+    platform: ovs
+    role: DMZ access switch
+    bridge: br-gw
+    native_vlan: 99
+    trunk_vlans: [10, 20, 30]
+    uplink: { port: eth0, to: client_sw }
+    access_ports:
+      - { port: eth1, vlan: 20, ip: 192.168.20.10, mac: "xx:xx:xx:xx:xx:44", note: "payment gateway app + DB" }

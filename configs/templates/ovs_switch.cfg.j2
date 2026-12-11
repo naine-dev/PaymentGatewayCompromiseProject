@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Open vSwitch setup for {{ sw.name }} ({{ sw.role }})
+# Generated from configs/inventory.yml -- DO NOT EDIT BY HAND.
+# Baseline (Phase 1) only: VLAN segmentation + trunking. Hardening (port security,
+# DHCP snooping, DAI-equivalent) is added separately in the Phase 3 step.
+set -euo pipefail
+
+BR={{ sw.bridge }}
+echo "Configuring $BR on {{ sw.name }} ..."
+ovs-vsctl --may-exist add-br "$BR"
+
+# Uplink trunk -> {{ sw.uplink.to }}  (tagged {{ sw.trunk_vlans|join(',') }}, native/untagged {{ sw.native_vlan }})
+ovs-vsctl --may-exist add-port "$BR" {{ sw.uplink.port }}
+ovs-vsctl set port {{ sw.uplink.port }} trunks={{ sw.trunk_vlans|join(',') }} vlan_mode=native-untagged tag={{ sw.native_vlan }}
+{% if sw.downlink %}
+# Downlink trunk -> {{ sw.downlink.to }}
+ovs-vsctl --may-exist add-port "$BR" {{ sw.downlink.port }}
+ovs-vsctl set port {{ sw.downlink.port }} trunks={{ sw.trunk_vlans|join(',') }} vlan_mode=native-untagged tag={{ sw.native_vlan }}
+{% endif %}
+
+# Access ports (one VLAN each)
+{% for ap in sw.access_ports %}
+ovs-vsctl --may-exist add-port "$BR" {{ ap.port }}
+ovs-vsctl set port {{ ap.port }} tag={{ ap.vlan }} vlan_mode=access     # VLAN {{ ap.vlan }} -- {{ ap.note }}
+{% endfor %}
+{% if sw.mirror_cmd %}
+# SPAN / port mirror for the Suricata IDS (feeds Phase 3 detection)
+{{ sw.mirror_cmd }}
+{% endif %}
+echo "{{ sw.name }} ready. Ports: $(ovs-vsctl list-ports "$BR" | tr '\n' ' ')"

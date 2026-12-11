@@ -1,0 +1,11 @@
+# Payment Gateway Compromise & Recovery — Python dependencies
+# Target: Python 3.11+  (developed and tested on 3.13)
+
+Flask>=3.0          # demo_payment_app: /checkout endpoint + confirmation
+Jinja2>=3.1         # configs: templated Cisco/FRR configs (also a Flask dep)
+PyYAML>=6.0         # configs: single-source inventory.yml
+scapy>=2.5          # arp_attack.py + optional ARP-watch sniffing (runs on the Kali VM)
+requests>=2.31      # test_harness.py: POST /checkout baseline + recovery checks
+
+# Standard library, no install needed:
+#   sqlite3, ipaddress, socket, subprocess, ssl, json, csv, datetime

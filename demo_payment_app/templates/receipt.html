@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipt — {{ r.txn_id }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="banner">LAB SIMULATION — fake card data only · isolated network</div>
+  <main class="card">
+    <h1 class="status {{ 'ok' if r.status == 'APPROVED' else 'bad' }}">{{ r.status }}</h1>
+    <dl>
+      <dt>Transaction</dt><dd>{{ r.txn_id }}</dd>
+      <dt>Cardholder</dt><dd>{{ r.cardholder }}</dd>
+      <dt>Card</dt><dd>{{ r.card_brand }} •••• {{ r.card_last4 }}</dd>
+      <dt>Amount</dt><dd>{{ r.amount }} {{ r.currency }}</dd>
+      <dt>Time (UTC)</dt><dd>{{ r.created_at }}</dd>
+    </dl>
+    {% if r.errors %}
+    <ul class="errors">
+      {% for e in r.errors %}<li>{{ e }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <a class="back" href="/">← New payment</a>
+  </main>
+</body>
+</html>

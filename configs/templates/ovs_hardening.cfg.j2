@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Phase 3 hardening for {{ sw.name }} -- Open vSwitch OpenFlow equivalents of
+# Cisco port security + DHCP snooping + Dynamic ARP Inspection (DAI).
+# Generated from configs/inventory.yml -- DO NOT EDIT BY HAND.
+#
+# OVS has no native DAI/DHCP-snooping/port-security, so they are expressed as OpenFlow
+# rules (higher priority = evaluated first):
+#   400  trusted trunk uplinks (real router, DHCP server, cross-switch) -> pass
+#   300  DAI: permit ARP only for a port's bound IP<->MAC; 290 drop all other ARP
+#   280  DHCP snooping: drop DHCP *server* replies coming from a client access port
+#   200  port security: only the bound MAC may source frames; 190 drop other MACs
+#     0  fallback: normal L2/VLAN switching for everything else
+# The 300/290 pair is what defeats the attack: the attacker's forged "gateway is-at my MAC"
+# ARP does not match its own bound IP+MAC, so it hits the 290 drop.
+#
+# Apply AFTER the baseline {{ sw.name }}.cfg.  Undo with:  ovs-ofctl del-flows {{ sw.bridge }}
+set -euo pipefail
+BR={{ sw.bridge }}
+
+echo "Hardening $BR ..."
+ovs-ofctl del-flows "$BR"
+ovs-ofctl add-flow "$BR" "priority=0,actions=NORMAL"
+
+# Trusted trunk uplinks -- exempt from inspection.
+ovs-ofctl add-flow "$BR" "priority=400,in_port={{ sw.uplink.port }},actions=NORMAL"
+{% if sw.downlink %}
+ovs-ofctl add-flow "$BR" "priority=400,in_port={{ sw.downlink.port }},actions=NORMAL"
+{% endif %}
+{% for ap in sw.access_ports %}
+# access port {{ ap.port }} (VLAN {{ ap.vlan }}, {{ ap.note }}) bound to {{ ap.ip }} / {{ ap.mac }}
+ovs-ofctl add-flow "$BR" "priority=300,in_port={{ ap.port }},arp,arp_spa={{ ap.ip }},arp_sha={{ ap.mac }},actions=NORMAL"
+ovs-ofctl add-flow "$BR" "priority=290,in_port={{ ap.port }},arp,actions=drop"
+ovs-ofctl add-flow "$BR" "priority=280,in_port={{ ap.port }},udp,tp_src=67,actions=drop"
+ovs-ofctl add-flow "$BR" "priority=200,in_port={{ ap.port }},dl_src={{ ap.mac }},actions=NORMAL"
+ovs-ofctl add-flow "$BR" "priority=190,in_port={{ ap.port }},actions=drop"
+{% endfor %}
+echo "{{ sw.name }} hardened. Inspect with: ovs-ofctl dump-flows $BR"

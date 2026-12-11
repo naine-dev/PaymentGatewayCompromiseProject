@@ -1,0 +1,34 @@
+! FRRouting configuration for {{ router.hostname }}
+! Generated from configs/inventory.yml by generate_configs.py -- DO NOT EDIT BY HAND.
+! Router-on-a-stick: trunk {{ router.trunk_interface }} carries one sub-interface per VLAN.
+! Apply on the router VM with:  vtysh -f {{ router.hostname }}.cfg
+! (run {{ router.hostname }}.setup.sh FIRST to create sub-interfaces, forwarding and NAT)
+!
+frr defaults traditional
+hostname {{ router.hostname }}
+service integrated-vtysh-config
+!
+interface {{ isp.interface }}
+ description ISP / edge uplink (NAT outside)
+ ip address {{ isp.address }}
+!
+{% for v in routed %}
+interface {{ router.trunk_interface }}.{{ v.id }}
+ description VLAN {{ v.id }} {{ v.name }} -- default gateway
+ ip address {{ v.gateway }}/{{ v.prefix }}
+!
+{% endfor %}
+ip forwarding
+!
+router ospf
+ ospf router-id {{ router.router_id }}
+{% for v in routed %}
+ network {{ v.subnet }} area {{ router.ospf_area }}
+{% endfor %}
+ default-information originate
+!
+! Default route toward the ISP edge (redistributed into OSPF by the line above)
+ip route 0.0.0.0/0 {{ isp.gateway }}
+!
+line vty
+!
