@@ -75,8 +75,8 @@ devices:
     access_ports:
       # ip+mac feed Phase-3 Dynamic ARP Inspection. Replace the xx:.. MAC placeholders
       # with each VM's real MAC (ip link / ip addr) once the topology is up, then regenerate.
-      - { port: eth1, vlan: 10, ip: 192.168.10.10, mac: "xx:xx:xx:xx:xx:11", note: "client host" }
-      - { port: eth2, vlan: 10, ip: 192.168.10.66, mac: "xx:xx:xx:xx:xx:22", note: "attacker (unauthorized)" }
+      - { port: eth1, vlan: 10, ip: 192.168.10.10, mac: "a8:6b:ad:3b:46:4d", note: "client host" }
+      - { port: eth2, vlan: 10, ip: 192.168.10.66, mac: "58:d5:0a:7f:11:26", note: "attacker (unauthorized)" }
       - { port: eth4, vlan: 30, ip: 192.168.30.10, mac: "xx:xx:xx:xx:xx:33", note: "IDS / monitoring" }
     mirror:                      # SPAN VLAN-10 ports to the IDS (Phase 3 Suricata)
       name: span-vlan10

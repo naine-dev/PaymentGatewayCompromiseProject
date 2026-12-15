@@ -20,6 +20,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from ipaddress import IPv4Network
 from pathlib import Path
@@ -61,6 +62,17 @@ def index_vlans(inv: dict) -> dict[int, dict]:
             "netmask": str(net.netmask),
         }
     return idx
+
+
+def normalize_mac(raw: str) -> str:
+    """Accept dashed/dotted/upper-case MACs (e.g. Windows `getmac`) and return
+    colon-separated lower-case. Placeholders / invalid values pass through unchanged,
+    so the placeholder warning still fires and a bad value fails loud in ovs-ofctl."""
+    hexd = re.sub(r"[^0-9a-fA-F]", "", str(raw))
+    if len(hexd) == 12:
+        h = hexd.lower()
+        return ":".join(h[i:i + 2] for i in range(0, 12, 2))
+    return str(raw)
 
 
 def build_mirror_cmd(dev: dict) -> str:
@@ -119,11 +131,15 @@ def render_all(inv: dict, outdir: Path) -> tuple[list[Path], list[str]]:
         sw["name"] = name
         sw.setdefault("downlink", None)
         sw.setdefault("role", "")
+        sw["access_ports"] = [
+            {**ap, "mac": normalize_mac(ap.get("mac", ""))}
+            for ap in dev.get("access_ports", [])
+        ]
         sw["mirror_cmd"] = build_mirror_cmd(dev) if dev.get("mirror") else None
         written.append(_write(outdir / f"{name}.cfg", sw_tpl.render(sw=sw)))
         # Phase-3 hardening (DAI / DHCP-snooping / port-security as OpenFlow rules)
         written.append(_write(outdir / f"{name}.hardening.cfg", hard_tpl.render(sw=sw)))
-        for ap in dev.get("access_ports", []):
+        for ap in sw["access_ports"]:
             if "x" in str(ap.get("mac", "")).lower():
                 placeholders.append(f"{name}:{ap['port']} ({ap.get('ip')}) mac={ap.get('mac')}")
 
