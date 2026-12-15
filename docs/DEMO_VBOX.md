@@ -191,6 +191,7 @@ dropped. Fill in the three MACs from Stage 1.
 # Ubuntu:
 BR=br-lab
 sudo ovs-ofctl add-flow $BR "priority=300,in_port=veth-cb,arp,arp_spa=192.168.10.10,arp_sha=<CLIENT_MAC>,actions=NORMAL"
+sudo ovs-ofctl add-flow $BR "priority=300,in_port=LOCAL,arp,arp_spa=192.168.10.20,arp_sha=<SERVER_MAC>,actions=NORMAL"
 sudo ovs-ofctl add-flow $BR "priority=300,in_port=enp0s8,arp,arp_spa=192.168.10.66,arp_sha=<ATTACKER_MAC>,actions=NORMAL"
 sudo ovs-ofctl add-flow $BR "priority=290,arp,actions=drop"
 sudo ovs-ofctl add-flow $BR "priority=0,actions=NORMAL"
