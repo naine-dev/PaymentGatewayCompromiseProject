@@ -1,0 +1,5 @@
+# Keep shell scripts and generated device configs LF so they run on the Linux VMs
+# even though the repo is edited on Windows.
+*.sh text eol=lf
+*.cfg text eol=lf
+*.setup.sh text eol=lf
